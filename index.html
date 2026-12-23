@@ -20,7 +20,9 @@ button,select{font:inherit;color:inherit;background:#ffffff18;border:0;border-ra
 #disc:after{content:"";position:absolute;inset:48%;border-radius:50%;background:#14121a}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){#disc{animation:none}}
-h1{font-size:23px;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+h1{font-size:23px;line-height:1.25;overflow:hidden;white-space:nowrap}
+h1 span{display:inline-block}
+@media(prefers-reduced-motion:reduce){h1{white-space:normal}}
 p{opacity:.7;min-height:1.4em}
 input[type=range]{width:100%;height:36px;accent-color:var(--c)}
 .t{display:flex;justify-content:space-between;font-size:13px;opacity:.7;font-variant-numeric:tabular-nums}
@@ -34,6 +36,11 @@ input[type=range]{width:100%;height:36px;accent-color:var(--c)}
 .item button:first-child{flex:1;text-align:left;border-radius:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 label{background:var(--c);color:#14121a;border-radius:22px;padding:11px 16px}
 label input{display:none}
+h2{font-size:14px;opacity:.6;margin:12px 4px 6px}
+#list .row{margin-bottom:12px}
+.item button.song{display:flex;align-items:center;gap:12px;padding:6px 10px 6px 6px}
+.song i{flex:none;width:48px;height:48px;border-radius:8px;background:#ffffff1f center/cover}
+.song span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div id="bg"></div>
 <main>
@@ -43,7 +50,7 @@ label input{display:none}
   <div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><div class="t"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
   <div class="row ctl"><button id="prev" aria-label="Previous">⏮︎</button><button id="play" aria-label="Play or pause">▶︎</button><button id="next" aria-label="Next">⏭︎</button></div>
   <div class="row opt">
-    <button id="shuf" aria-pressed="false">Shuffle</button>
+    <button id="shuf">Shuffle</button>
     <select id="xf" aria-label="Crossfade"><option value="0">No crossfade</option><option value="3">Fade 3 s</option><option value="6">Fade 6 s</option><option value="10">Fade 10 s</option></select>
     <select id="sleep" aria-label="Sleep timer"><option value="0">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of song</option></select>
   </div>
@@ -57,7 +64,7 @@ label input{display:none}
 <audio id="a" preload="auto" playsinline></audio>
 <script>
 const $=id=>document.getElementById(id), a=$('a');
-let db, songs=[], base=[], queue=[], i=0, shuffled=false, view='lib';
+let db, songs=[], base=[], queue=[], i=0, view='lib', openPl='';
 let url, mix=null, mixKey='', sleepAt=0, sleepT, seeking=false;
 const arts=new Map();
 
@@ -136,9 +143,18 @@ function load(n,auto=true,premixed=null,offset=0){
   if(auto)a.play().catch(()=>{});
   show(s); prepare(); render();
 }
+/* slow back-and-forth scroll, only when the title doesn't fit */
+function setTitle(text){
+  const span=document.createElement('span');span.textContent=text;$('title').replaceChildren(span);
+  const over=span.offsetWidth-$('title').clientWidth;
+  if(over<=0||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const move=`translateX(${-over}px)`;
+  span.animate([{transform:'none'},{transform:'none',offset:.15},{transform:move,offset:.85},{transform:move}],
+    {duration:(over/30)*1000/.7,iterations:Infinity,direction:'alternate'});
+}
 function show(s){
   const u=artURL(s);
-  $('title').textContent=s.title; $('artist').textContent=s.artist||'';
+  setTitle(s.title); $('artist').textContent=s.artist||'';
   $('pl').textContent=s.pl;
   $('art').style.backgroundImage=$('bg').style.backgroundImage=u?`url(${u})`:'';
   document.documentElement.style.setProperty('--c','#e8b04a');
@@ -183,20 +199,22 @@ const playPause=()=>{if(!a.src)return;a.paused?a.play():a.pause()};
 const next=()=>load(i+1);
 const prev=()=>a.currentTime>3?a.currentTime=0:load(i-1);
 function startList(pl,at=0){
-  base=songs.filter(s=>s.pl===pl); queue=[...base]; i=at;
-  if(shuffled)mixUp(); load(i);
+  base=songs.filter(s=>s.pl===pl); queue=[...base]; load(at);
+  $('sheet').style.display='none';
 }
-function mixUp(){
-  const cur=queue[i], rest=base.filter(s=>s!==cur);
+/* every tap moves the playing song to the top and reorders all the others after it */
+function shuffle(){
+  if(queue.length<2)return;
+  const cur=queue[i], rest=queue.filter((s,k)=>k!==i);
   for(let k=rest.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[rest[k],rest[j]]=[rest[j],rest[k]]}
-  queue=[cur,...rest]; i=0;
+  queue=[cur,...rest]; i=0; prepare(); render();
+  $('list').scrollTop=0;
+  $('shuf').textContent='Shuffled ✓';setTimeout(()=>$('shuf').textContent='Shuffle',900);
 }
-$('shuf').onclick=()=>{
-  shuffled=!shuffled; $('shuf').setAttribute('aria-pressed',shuffled);
-  if(!queue.length)return;
-  if(shuffled)mixUp(); else{const c=queue[i];queue=[...base];i=queue.indexOf(c)}
-  prepare(); render();
-};
+function restore(){
+  const cur=queue[i]; queue=[...base]; i=queue.indexOf(cur); prepare(); render();
+}
+$('shuf').onclick=shuffle;
 
 /* sleep timer: also checked on timeupdate, which keeps firing when locked */
 function checkSleep(){if(sleepAt&&Date.now()>=sleepAt){a.pause();clearSleep()}}
@@ -231,29 +249,46 @@ if('mediaSession' in navigator){
   for(const k in h)navigator.mediaSession.setActionHandler(k,h[k]);
 }
 
-/* playlists and queue */
-function row(text,fn,del){
-  const d=document.createElement('div');d.className='item';
-  const b=document.createElement('button');b.textContent=text;b.onclick=fn;d.append(b);
-  if(del){const x=document.createElement('button');x.textContent='Remove';x.onclick=del;d.append(x)}
-  $('list').append(d);return b;
+/* playlists, songs and queue */
+function el(tag,text,parent=$('list')){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function row(text,fn,del,on,song){
+  const d=el('div','');d.className='item';
+  const b=el('button',song?'':text,d);b.onclick=fn;
+  if(song){b.className='song';const pic=el('i','',b),u=artURL(song);if(u)pic.style.backgroundImage=`url(${u})`;el('span',text,b)}if(on)b.setAttribute('aria-current','true'),b.setAttribute('aria-pressed','true');
+  if(del)el('button','Remove',d).onclick=del;
 }
+function actions(...list){const d=el('div','');d.className='row';for(const [t,fn] of list)el('button',t,d).onclick=fn}
+const label=s=>s.artist?`${s.title}, ${s.artist}`:s.title;
 function render(){
-  $('list').textContent='';
+  const list=$('list'), top=list.scrollTop; list.textContent='';
   if(view==='q'){
-    queue.forEach((s,k)=>{const b=row(s.title,()=>load(k));if(k===i)b.setAttribute('aria-pressed',true)});
-    if(!queue.length)$('list').textContent='Choose a playlist to fill the queue.';
-    return;
+    if(!queue.length)return el('p','Choose a playlist to fill the queue.');
+    el('h2',`Queue: ${queue[i].pl}`);
+    actions(['Shuffle',shuffle],['Original order',restore]);
+    queue.forEach((s,k)=>{
+      if(k===0&&i>0)el('h2','Previous');
+      if(k===i)el('h2','Now playing');
+      if(k===i+1)el('h2','Next');
+      row(`${k+1}. ${label(s)}`,()=>load(k),null,k===i,s);
+    });
+  }else if(view==='pl'){
+    const tracks=songs.filter(s=>s.pl===openPl);
+    actions(['‹ Back',()=>open('lib')],['Play all',()=>startList(openPl)],['Random start',()=>startList(openPl,Math.random()*tracks.length|0)]);
+    el('h2',`${openPl} (${tracks.length})`);
+    tracks.forEach((s,k)=>row(label(s),()=>startList(openPl,k),null,queue[i]?.id===s.id,s));
+  }else{
+    const names=[...new Set(songs.map(s=>s.pl))];
+    names.forEach(pl=>row(`${pl} (${songs.filter(s=>s.pl===pl).length}) ›`,()=>{openPl=pl;open('pl')},async()=>{
+      if(!confirm(`Remove “${pl}” from the app? Your original files stay put.`))return;
+      for(const s of songs.filter(s=>s.pl===pl))await req(store('readwrite').delete(s.id));
+      songs=songs.filter(s=>s.pl!==pl);render();
+    }));
+    if(!names.length)el('p','No playlists yet. Tap Add folder and pick a folder of MP3s.');
   }
-  const names=[...new Set(songs.map(s=>s.pl))];
-  names.forEach(pl=>row(`${pl} (${songs.filter(s=>s.pl===pl).length})`,()=>{startList(pl);$('sheet').style.display='none'},async()=>{
-    if(!confirm(`Remove “${pl}” from the app? Your original files stay put.`))return;
-    for(const s of songs.filter(s=>s.pl===pl))await req(store('readwrite').delete(s.id));
-    songs=songs.filter(s=>s.pl!==pl);render();
-  }));
-  if(!names.length)$('list').textContent='No playlists yet. Tap Add folder and pick a folder of MP3s.';
+  list.scrollTop=top;
 }
-const open=v=>{view=v;$('msg').textContent='';$('sheet').style.display='flex';render()};
+const open=v=>{view=v;$('msg').textContent='';$('sheet').style.display='flex';render();$('list').scrollTop=0;
+  if(v==='q')$('list').querySelector('[aria-current]')?.scrollIntoView({block:'center'})};
 $('bLib').onclick=()=>open('lib');$('bQ').onclick=()=>open('q');
 $('close').onclick=()=>$('sheet').style.display='none';
 $('dir').onchange=e=>add(e.target);$('files').onchange=e=>add(e.target);
