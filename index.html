@@ -11,10 +11,10 @@
 html,body{height:100%;overflow:hidden}
 body{background:#14121a;color:#f6f3ee;font:16px "Avenir Next",-apple-system,sans-serif}
 #bg{position:fixed;inset:-60px;background:center/cover;filter:blur(50px) brightness(.38) saturate(1.5)}
-main{position:relative;height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;justify-content:space-between;text-align:center;padding:calc(env(safe-area-inset-top) + 12px) 24px calc(env(safe-area-inset-bottom) + 12px)}
+main{position:relative;height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;justify-content:space-between;gap:14px;text-align:center;padding:calc(env(safe-area-inset-top) + 12px) 24px calc(env(safe-area-inset-bottom) + 12px)}
 button,select{font:inherit;color:inherit;background:#ffffff18;border:0;border-radius:22px;min-height:44px;padding:8px 14px}
 .row{display:flex;gap:8px;justify-content:center;align-items:center}
-#disc{width:min(100%,42vh);aspect-ratio:1;margin:auto;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#0a0a0c 0 2px,#1d1c22 3px 4px);box-shadow:0 20px 60px #000a,0 0 70px -20px var(--c);animation:spin 8s linear infinite paused}
+#disc{width:min(100%,34vh);aspect-ratio:1;margin:auto;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#0a0a0c 0 2px,#1d1c22 3px 4px);box-shadow:0 20px 60px #000a,0 0 70px -20px var(--c);animation:spin 8s linear infinite paused}
 #disc.on{animation-play-state:running}
 #art{position:absolute;inset:17%;border-radius:50%;background:var(--c) center/cover}
 #disc:after{content:"";position:absolute;inset:48%;border-radius:50%;background:#14121a}
@@ -26,9 +26,17 @@ h1 span{display:inline-block}
 p{opacity:.7;min-height:1.4em}
 input[type=range]{width:100%;height:36px;accent-color:var(--c)}
 .t{display:flex;justify-content:space-between;font-size:13px;opacity:.7;font-variant-numeric:tabular-nums}
-.ctl button{background:none;font-size:30px;min-width:72px}
-.ctl #play{background:var(--c);color:#14121a;width:76px;height:76px;border-radius:50%}
-.opt>*{flex:1;font-size:14px;padding:6px}
+.ctl{gap:20px}
+.tools{gap:48px;margin-top:10px;padding-bottom:4px}
+.ctl button{background:none;font-size:27px;min-width:52px}
+.ctl .ic{flex:none;position:relative;display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;border-radius:50%}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ctl .ic[aria-pressed=true],.ic.on{background:var(--c);color:#14121a}
+#zz select{position:absolute;inset:0;width:100%;opacity:0}
+#left{position:absolute;bottom:-14px;font-size:11px;color:#f6f3ee}
+.ctl #play{background:var(--c);color:#14121a;width:66px;height:66px;border-radius:50%}
+main .opt>*{flex:1;font-size:13px;padding:4px 6px;min-height:40px}
+main .opt+.opt{margin-top:2px}
 [aria-pressed=true]{background:var(--c);color:#14121a}
 #sheet{position:fixed;inset:18% 0 0;background:#1c1a24;border-radius:24px 24px 0 0;padding:16px 16px env(safe-area-inset-bottom);display:none;flex-direction:column;gap:12px;max-width:460px;margin:auto}
 #list{overflow-y:auto;flex:1;text-align:left}
@@ -48,11 +56,9 @@ h2{font-size:14px;opacity:.6;margin:12px 4px 6px}
   <div id="disc"><div id="art"></div></div>
   <div><h1 id="title">Nothing playing</h1><p id="artist"></p></div>
   <div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><div class="t"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
-  <div class="row ctl"><button id="prev" aria-label="Previous">⏮︎</button><button id="play" aria-label="Play or pause">▶︎</button><button id="next" aria-label="Next">⏭︎</button></div>
-  <div class="row opt">
-    <button id="shuf">Shuffle</button>
-    <select id="xf" aria-label="Crossfade"><option value="0">No crossfade</option><option value="3">Fade 3 s</option><option value="6">Fade 6 s</option><option value="10">Fade 10 s</option></select>
-    <select id="sleep" aria-label="Sleep timer"><option value="0">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of song</option></select>
+  <div>
+    <div class="row ctl"><button id="prev" aria-label="Previous">⏮︎</button><button id="play" aria-label="Play or pause">▶︎</button><button id="next" aria-label="Next">⏭︎</button></div>
+    <div class="row tools ctl"><button class="ic" id="shuf" aria-label="Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l8 10h6M3 17h4l8-10h6M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button><button class="ic" id="xf" aria-label="Crossfade, 7 seconds" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c9 0 9 12 18 12M3 18c9 0 9-12 18-12"/></svg></button><span class="ic" id="zz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8.5 8.5 0 0 1 9 4a8.5 8.5 0 1 0 11 11z"/></svg><b id="left"></b><select id="sleep" aria-label="Sleep timer"><option value="0">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of song</option></select></span></div>
   </div>
   <div class="row opt"><button id="bLib">Playlists</button><button id="bQ">Up next</button></div>
 </main>
@@ -169,7 +175,7 @@ function show(s){
 
 /* Crossfade: build "end of this song + next song" ahead of time, so no live audio processing is needed while locked */
 async function prepare(){
-  const sec=+$('xf').value, A=queue[i], B=queue.length>1&&nextSong();
+  const sec=$('xf').getAttribute('aria-pressed')==='true'?7:0, A=queue[i], B=queue.length>1&&nextSong();
   const key=sec&&A&&B?`${A.id}-${B.id}-${sec}`:'';
   if(key===mixKey)return; mixKey=key; mix=null; if(!key)return;
   try{
@@ -209,7 +215,7 @@ function shuffle(){
   for(let k=rest.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[rest[k],rest[j]]=[rest[j],rest[k]]}
   queue=[cur,...rest]; i=0; prepare(); render();
   $('list').scrollTop=0;
-  $('shuf').textContent='Shuffled ✓';setTimeout(()=>$('shuf').textContent='Shuffle',900);
+  $('shuf').classList.add('on');setTimeout(()=>$('shuf').classList.remove('on'),500);
 }
 function restore(){
   const cur=queue[i]; queue=[...base]; i=queue.indexOf(cur); prepare(); render();
@@ -218,8 +224,9 @@ $('shuf').onclick=shuffle;
 
 /* sleep timer: also checked on timeupdate, which keeps firing when locked */
 function checkSleep(){if(sleepAt&&Date.now()>=sleepAt){a.pause();clearSleep()}}
-function clearSleep(){sleepAt=0;clearTimeout(sleepT);$('sleep').value='0'}
-$('sleep').onchange=e=>{clearTimeout(sleepT);const m=+e.target.value;sleepAt=m?Date.now()+m*60000:0;if(m)sleepT=setTimeout(checkSleep,m*60000)};
+function showSleep(){const v=$('sleep').value;$('zz').classList.toggle('on',v!=='0');$('left').textContent=v==='0'?'':v==='end'?'song':v+' min'}
+function clearSleep(){sleepAt=0;clearTimeout(sleepT);$('sleep').value='0';showSleep()}
+$('sleep').onchange=e=>{showSleep();clearTimeout(sleepT);const m=+e.target.value;sleepAt=m?Date.now()+m*60000:0;if(m)sleepT=setTimeout(checkSleep,m*60000)};
 
 const fmt=t=>isFinite(t)?`${t/60|0}:${String(t%60|0).padStart(2,'0')}`:'0:00';
 function position(){
@@ -242,7 +249,7 @@ a.onloadedmetadata=a.onseeked=position;
 $('seek').oninput=()=>{seeking=true;$('cur').textContent=fmt($('seek').value/1000*a.duration)};
 $('seek').onchange=()=>{if(a.duration)a.currentTime=$('seek').value/1000*a.duration;seeking=false};
 $('play').onclick=playPause;$('next').onclick=next;$('prev').onclick=prev;
-$('xf').onchange=prepare;
+$('xf').onclick=()=>{$('xf').setAttribute('aria-pressed',$('xf').getAttribute('aria-pressed')!=='true');prepare()};
 if(navigator.audioSession)navigator.audioSession.type='playback';
 if('mediaSession' in navigator){
   const h={play:()=>a.play(),pause:()=>a.pause(),nexttrack:next,previoustrack:prev,seekto:e=>a.currentTime=e.seekTime};
