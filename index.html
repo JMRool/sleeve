@@ -256,13 +256,29 @@ if('mediaSession' in navigator){
   for(const k in h)navigator.mediaSession.setActionHandler(k,h[k]);
 }
 
+/* delete songs from the app, keeping playback and the queue consistent */
+async function drop(list){
+  const gone=new Set(list.map(s=>s.id)), keep=s=>!gone.has(s.id), cur=queue[i], playing=!a.paused;
+  const at=queue.slice(0,i).filter(keep).length;
+  for(const id of gone)await req(store('readwrite').delete(id));
+  songs=songs.filter(keep); base=base.filter(keep); queue=queue.filter(keep); i=at;
+  if(cur&&gone.has(cur.id)){
+    if(queue.length)return load(at,playing);
+    a.pause();a.removeAttribute('src');a.load();i=0;mix=null;mixKey='';
+    setTitle('Nothing playing');$('artist').textContent='';$('pl').textContent=songs.length?'Choose a playlist':'Add a folder to start';
+    $('art').style.backgroundImage=$('bg').style.backgroundImage='';$('seek').value=0;$('cur').textContent=$('dur').textContent='0:00';
+    if('mediaSession' in navigator)navigator.mediaSession.metadata=null;
+  }else prepare();
+  render();
+}
+
 /* playlists, songs and queue */
 function el(tag,text,parent=$('list')){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function row(text,fn,del,on,song){
   const d=el('div','');d.className='item';
   const b=el('button',song?'':text,d);b.onclick=fn;
   if(song){b.className='song';const pic=el('i','',b),u=artURL(song);if(u)pic.style.backgroundImage=`url(${u})`;el('span',text,b)}if(on)b.setAttribute('aria-current','true'),b.setAttribute('aria-pressed','true');
-  if(del)el('button','Remove',d).onclick=del;
+  if(del){const x=el('button',song?'✕':'Remove',d);x.onclick=del;x.setAttribute('aria-label',`Remove ${text}`)}
 }
 function actions(...list){const d=el('div','');d.className='row';for(const [t,fn] of list)el('button',t,d).onclick=fn}
 const label=s=>s.artist?`${s.title}, ${s.artist}`:s.title;
@@ -282,13 +298,14 @@ function render(){
     const tracks=songs.filter(s=>s.pl===openPl);
     actions(['‹ Back',()=>open('lib')],['Play all',()=>startList(openPl)],['Random start',()=>startList(openPl,Math.random()*tracks.length|0)]);
     el('h2',`${openPl} (${tracks.length})`);
-    tracks.forEach((s,k)=>row(label(s),()=>startList(openPl,k),null,queue[i]?.id===s.id,s));
+    tracks.forEach((s,k)=>row(label(s),()=>startList(openPl,k),()=>{
+      if(confirm(`Remove “${s.title}” from the app? Your original file stays put.`))drop([s]);
+    },queue[i]?.id===s.id,s));
   }else{
     const names=[...new Set(songs.map(s=>s.pl))];
     names.forEach(pl=>row(`${pl} (${songs.filter(s=>s.pl===pl).length}) ›`,()=>{openPl=pl;open('pl')},async()=>{
       if(!confirm(`Remove “${pl}” from the app? Your original files stay put.`))return;
-      for(const s of songs.filter(s=>s.pl===pl))await req(store('readwrite').delete(s.id));
-      songs=songs.filter(s=>s.pl!==pl);render();
+      drop(songs.filter(s=>s.pl===pl));
     }));
     if(!names.length)el('p','No playlists yet. Tap Add folder and pick a folder of MP3s.');
   }
