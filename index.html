@@ -44,6 +44,8 @@ main .opt+.opt{margin-top:2px}
 .item button:first-child{flex:1;text-align:left;border-radius:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 label{background:var(--c);color:#14121a;border-radius:22px;padding:11px 16px}
 label input{display:none}
+#grab{flex:none;width:44px;height:5px;margin:-4px auto 0;border-radius:3px;background:#ffffff55}
+#list{overscroll-behavior:contain}
 h2{font-size:14px;opacity:.6;margin:12px 4px 6px}
 #list .row{margin-bottom:12px}
 .item button.song{display:flex;align-items:center;gap:12px;padding:6px 10px 6px 6px}
@@ -63,15 +65,18 @@ h2{font-size:14px;opacity:.6;margin:12px 4px 6px}
   <div class="row opt"><button id="bLib">Playlists</button><button id="bQ">Up next</button></div>
 </main>
 <section id="sheet">
+  <div id="grab"></div>
   <div class="row"><label>Add folder<input type="file" id="dir" webkitdirectory multiple></label><label>Add MP3s<input type="file" id="files" accept=".mp3,audio/mpeg" multiple></label><button id="close">Close</button></div>
   <p id="msg" role="status"></p>
   <div id="list"></div>
 </section>
 <audio id="a" preload="auto" playsinline></audio>
+<audio id="b" preload="auto" playsinline></audio>
 <script>
-const $=id=>document.getElementById(id), a=$('a');
+const $=id=>document.getElementById(id);
+let a=$('a'), b=$('b'), armed=0, unlocked=false;
 let db, songs=[], base=[], queue=[], i=0, view='lib', openPl='';
-let url, mix=null, mixKey='', sleepAt=0, sleepT, seeking=false;
+let mix=null, mixKey='', sleepAt=0, sleepT, seeking=false;
 const arts=new Map();
 
 /* storage */
@@ -143,11 +148,22 @@ const nextSong=()=>queue[(i+1)%queue.length];
 function load(n,auto=true,premixed=null,offset=0){
   if(!queue.length)return;
   i=(n+queue.length)%queue.length; const s=queue[i];
-  if(url)URL.revokeObjectURL(url);
-  url=URL.createObjectURL(premixed||s.file);
-  a.src=url; if(offset)a.currentTime=offset;
+  clearTimeout(armed);armed=0;b.pause();
+  setSrc(a,premixed||s.file); if(offset)a.currentTime=offset;
   if(auto)a.play().catch(()=>{});
+  /* iOS: the second player must be started once from a tap before it can start by itself */
+  if(auto&&!unlocked){unlocked=true;b.muted=true;setSrc(b,s.file);b.play().then(()=>{b.pause();b.muted=false}).catch(()=>unlocked=false)}
   show(s); prepare(); render();
+}
+function setSrc(el,blob){if(el._u)URL.revokeObjectURL(el._u);el._u=URL.createObjectURL(blob);el.src=el._u}
+/* start the preloaded blend first, stop the old player only once it is running */
+async function handoff(){
+  const m=mix, old=a, neu=b, src=old.src, late=old.currentTime-m.from;
+  mix=null; neu.muted=false; if(late>.15)neu.currentTime=late;
+  try{await neu.play()}catch{return load(i+1,true,m.blob,Math.max(0,old.currentTime-m.from))}
+  if(a!==old||old.src!==src||old.paused){neu.pause();return}
+  a=neu;b=old;old.pause();
+  i=(i+1)%queue.length; show(queue[i]); playState(); position(); prepare(); render();
 }
 /* slow back-and-forth scroll, only when the title doesn't fit */
 function setTitle(text){
@@ -198,6 +214,7 @@ async function prepare(){
       pcm[2*k]=Math.max(-1,Math.min(1,l))*32767;pcm[2*k+1]=Math.max(-1,Math.min(1,r))*32767;
     }
     mix={from,id:B.id,blob:new Blob([buf],{type:'audio/wav'})};
+    b.muted=false;setSrc(b,mix.blob);
   }catch(e){console.warn(e)}
 }
 
@@ -232,20 +249,24 @@ const fmt=t=>isFinite(t)?`${t/60|0}:${String(t%60|0).padStart(2,'0')}`:'0:00';
 function position(){
   if(isFinite(a.duration)&&navigator.mediaSession?.setPositionState)navigator.mediaSession.setPositionState({duration:a.duration,position:Math.min(a.currentTime,a.duration),playbackRate:1});
 }
-a.ontimeupdate=()=>{
+function tick(){
   checkSleep();
   $('cur').textContent=fmt(a.currentTime);$('dur').textContent=fmt(a.duration);
   if(!seeking)$('seek').value=a.currentTime/a.duration*1000||0;
-  if(mix&&!a.paused&&$('sleep').value!=='end'&&mix.id===nextSong().id&&a.currentTime>=mix.from&&a.currentTime<a.duration-.5){
-    const m=mix,off=a.currentTime-m.from; mix=null; load(i+1,true,m.blob,off);
+  if(!armed&&mix&&!a.paused&&$('sleep').value!=='end'&&a.currentTime>=mix.from-.6&&a.currentTime<a.duration-.5){
+    armed=setTimeout(()=>{armed=0;
+      if(mix&&!a.paused&&mix.id===nextSong().id&&a.currentTime>=mix.from-.15)handoff();
+    },Math.max(0,(mix.from-a.currentTime)*1000));
   }
-};
-a.onended=()=>{if($('sleep').value==='end'){clearSleep();load(i+1,false)}else next()};
-a.onplay=a.onpause=()=>{
+}
+function ended(){if($('sleep').value==='end'){clearSleep();load(i+1,false)}else next()}
+function playState(){
   $('play').textContent=a.paused?'▶︎':'❚❚';$('disc').classList.toggle('on',!a.paused);
   if('mediaSession' in navigator)navigator.mediaSession.playbackState=a.paused?'paused':'playing';
-};
-a.onloadedmetadata=a.onseeked=position;
+}
+/* both players share handlers; only the one in charge is listened to */
+for(const el of [a,b])for(const [type,fn] of Object.entries({timeupdate:tick,ended,play:playState,pause:playState,loadedmetadata:position,seeked:position}))
+  el.addEventListener(type,()=>{if(el===a)fn()});
 $('seek').oninput=()=>{seeking=true;$('cur').textContent=fmt($('seek').value/1000*a.duration)};
 $('seek').onchange=()=>{if(a.duration)a.currentTime=$('seek').value/1000*a.duration;seeking=false};
 $('play').onclick=playPause;$('next').onclick=next;$('prev').onclick=prev;
@@ -315,6 +336,13 @@ const open=v=>{view=v;$('msg').textContent='';$('sheet').style.display='flex';re
   if(v==='q')$('list').querySelector('[aria-current]')?.scrollIntoView({block:'center'})};
 $('bLib').onclick=()=>open('lib');$('bQ').onclick=()=>open('q');
 $('close').onclick=()=>$('sheet').style.display='none';
+let y0=0,dy=0,drag=false;
+const sheet=$('sheet');
+sheet.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;drag=!e.target.closest('#list')||$('list').scrollTop<=0},{passive:true});
+sheet.addEventListener('touchmove',e=>{if(!drag)return;dy=e.touches[0].clientY-y0;
+  if(dy>0){e.preventDefault();sheet.style.transform=`translateY(${dy}px)`}else sheet.style.transform=''},{passive:false});
+const release=()=>{if(drag&&dy>90)sheet.style.display='none';sheet.style.transform='';drag=false;dy=0};
+sheet.addEventListener('touchend',release);sheet.addEventListener('touchcancel',release);
 $('dir').onchange=e=>add(e.target);$('files').onchange=e=>add(e.target);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 init();
