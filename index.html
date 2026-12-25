@@ -155,19 +155,28 @@ async function trimArt(blob){
     };
     const t=depth(h,w,(n,p)=>(n*w+p)*4), b=depth(h,w,(n,p)=>((h-1-n)*w+p)*4);
     const l=depth(w,h-t-b,(n,p)=>((p+t)*w+n)*4), r=depth(w,h-t-b,(n,p)=>((p+t)*w+w-1-n)*4);
-    const cw=(w-l-r)/k, ch=(h-t-b)/k, side=Math.min(cw,ch), out=document.createElement('canvas');
-    out.width=out.height=Math.round(Math.min(800,side));
-    out.getContext('2d').drawImage(im,l/k+(cw-side)/2,t/k+(ch-side)/2,side,side,0,0,out.width,out.height);
+    const mx=Math.min(l,r), my=Math.min(t,b); /* same amount off opposite sides keeps it centered */
+    const side=Math.min(w-2*mx,h-2*my);
+    if(side<Math.min(w,h)*.6)return blob; /* would cut too much: leave the cover alone */
+    const x0=Math.round((w-side)/2), y0=Math.round((h-side)/2), q=g.getImageData(x0,y0,side,side).data;
+    const mean=[0,1,2].map(ch=>{let n=0;for(let p=ch;p<q.length;p+=4)n+=q[p];return n*4/q.length});
+    let detail=0;for(let p=0;p<q.length;p+=4)if(mean.some((v,ch)=>Math.abs(q[p+ch]-v)>24))detail++;
+    if(detail<q.length/4*.05)return blob; /* result would be a flat block */
+    const full=side/k, out=document.createElement('canvas');
+    out.width=out.height=Math.round(Math.min(800,full));
+    out.getContext('2d').drawImage(im,(im.width-full)/2,(im.height-full)/2,full,full,0,0,out.width,out.height);
     return await new Promise(ok=>out.toBlob(x=>ok(x||blob),'image/jpeg',.9));
   }catch{return blob}
 }
 /* fix covers on songs that were imported before */
 async function fixCovers(){
   for(const s of [...songs]){
-    if(s.trim||!s.art)continue;
-    const art=await trimArt(s.art);
+    if(s.trim===2||!s.art)continue;
+    const original=(await tags(s.file)).art; /* start again from the cover inside the MP3 */
+    if(!original)continue;
+    const art=await trimArt(original);
     if(!songs.includes(s))continue;
-    s.art=art;s.trim=1;arts.delete(s.id);
+    s.art=art;s.trim=2;arts.delete(s.id);
     await req(store('readwrite').put(s));
   }
   render(); if(queue[i])show(queue[i]);
@@ -186,7 +195,7 @@ async function add(input){
         const s={pl,name:f.name,...await tags(f)};
         s.title||=f.name.replace(/\.mp3$/i,'');
         if(s.art)s.art=await trimArt(s.art);
-        s.trim=1;
+        s.trim=2;
         s.file=new Blob([await f.arrayBuffer()],{type:'audio/mpeg'});
         const old=songs.find(x=>x.pl===pl&&x.name===f.name); if(old)s.id=old.id;
         s.id=await req(store('readwrite').put(s));
