@@ -71,6 +71,29 @@ body:not([data-theme=vinyl]) #disc:after{content:none}
 @keyframes glow{from{box-shadow:0 0 25px 0 var(--c),0 0 0 0 #fff3}to{box-shadow:0 0 70px 12px var(--c),0 0 0 26px #fff0}}
 @media(prefers-reduced-motion:reduce){#art,#reels i{animation:none!important}}
 #sheet[data-view=theme] label{display:none}
+body[data-theme=cd] #disc{background:#ccd}
+body[data-theme=cd] #art{inset:4%;animation:spin 7s linear infinite paused}
+body[data-theme=cd] #disc:before{content:"";position:absolute;inset:0;border-radius:50%;z-index:1;background:conic-gradient(#0000,#8ff6,#f8f5,#ff85,#0000 25%,#0000 50%,#8ff6,#f8f5,#ff85,#0000 75%)}
+body[data-theme=cd] #disc:after{content:"";position:absolute;inset:39%;border-radius:50%;z-index:2;background:radial-gradient(circle,#14121a 34%,#dde 36% 52%,#fff8 54%)}
+body[data-theme=pola] #disc{width:min(86%,30vh);aspect-ratio:.85;border-radius:4px;background:#f7f3ea;animation:sway 7s ease-in-out infinite alternate paused}
+body[data-theme=pola] #art{inset:6% 6% 20%;border-radius:0}
+body[data-theme=pola] #disc:before{content:"";position:absolute;z-index:1;width:36%;height:8%;left:32%;top:-4%;background:#e9d9a8cc;transform:rotate(-3deg)}
+body[data-theme=rain] #disc,body[data-theme=tv] #disc{border-radius:22px;overflow:hidden}
+body[data-theme=rain] #art{inset:0;border-radius:0;filter:brightness(.8)}
+body[data-theme=rain] #disc:before{content:"";position:absolute;inset:-50% -20%;z-index:1;transform:rotate(12deg);background:linear-gradient(#0000 60%,#cdf9) 0 0/23px 110px,linear-gradient(#0000 70%,#cdf6) 11px 40px/37px 170px;-webkit-mask:repeating-linear-gradient(90deg,#000 0 1.5px,#0000 1.5px 11px);animation:rain 1.4s linear infinite paused}
+body[data-theme=rain] #disc:after{content:"";position:absolute;inset:0;z-index:2;border:10px solid #2b2530;border-radius:22px;background:linear-gradient(90deg,#0000 calc(50% - 3px),#2b2530 0 calc(50% + 3px),#0000 0)}
+body[data-theme=tv] #disc{aspect-ratio:1.15;background:linear-gradient(#7a4a2c,#4a2a18)}
+body[data-theme=tv] #art{inset:7%;border-radius:12%/14%}
+body[data-theme=tv] #disc:after{content:"";position:absolute;inset:7%;border-radius:12%/14%;background:repeating-linear-gradient(#0000 0 2px,#0005 2px 4px);box-shadow:inset 0 0 40px #000;animation:flicker .3s steps(2) infinite paused}
+body[data-theme=aurora] #disc{background:none;box-shadow:none}
+body[data-theme=aurora] #disc:before{content:"";position:absolute;inset:8%;border-radius:45%;filter:blur(28px);background:conic-gradient(#3fe0a8,#4a7dff,#b45cff,var(--c),#3fe0a8);animation:spin 12s linear infinite paused}
+body[data-theme=aurora] #art{inset:16%;animation:blob 11s ease-in-out infinite alternate paused}
+body[data-theme] #disc.on,body[data-theme] #disc.on:before,body[data-theme] #disc.on:after,body[data-theme] #disc.on #art{animation-play-state:running}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes rain{to{background-position:0 110px,11px 210px}}
+@keyframes flicker{50%{opacity:.8}}
+@keyframes blob{0%{border-radius:42% 58% 55% 45%/48% 42% 58% 52%}50%{border-radius:58% 42% 40% 60%/55% 60% 40% 45%}100%{border-radius:46% 54% 62% 38%/40% 52% 48% 60%}}
+@media(prefers-reduced-motion:reduce){body[data-theme] #disc,body[data-theme] #disc:before,body[data-theme] #disc:after,body[data-theme] #art{animation:none!important}}
 </style></head><body>
 <div id="bg"></div>
 <main>
@@ -416,7 +439,7 @@ sheet.addEventListener('touchmove',e=>{if(!drag)return;dy=e.touches[0].clientY-y
 const release=()=>{if(drag&&dy>90)sheet.style.display='none';sheet.style.transform='';drag=false;dy=0};
 sheet.addEventListener('touchend',release);sheet.addEventListener('touchcancel',release);
 /* themes */
-const THEMES=[['vinyl','Vinyl record'],['viz','Sound visualizer'],['tape','Cassette'],['poster','Living poster'],['moon','Moonlight']];
+const THEMES=[['vinyl','Vinyl record'],['viz','Sound visualizer'],['tape','Cassette'],['poster','Living poster'],['moon','Moonlight'],['cd','Compact disc'],['pola','Polaroid'],['rain','Rainy window'],['tv','Retro TV'],['aurora','Aurora']];
 function setTheme(id){document.body.dataset.theme=id;try{localStorage.setItem('theme',id)}catch{}if(id!=='viz'){wave=null;waveId=null}else draw()}
 /* visualizer: decodes a separate copy of the song, so playback is never routed through Web Audio */
 let wave=null, waveId=null, raf=0;
