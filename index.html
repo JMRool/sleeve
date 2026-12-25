@@ -162,21 +162,23 @@ async function trimArt(blob){
     const mean=[0,1,2].map(ch=>{let n=0;for(let p=ch;p<q.length;p+=4)n+=q[p];return n*4/q.length});
     let detail=0;for(let p=0;p<q.length;p+=4)if(mean.some((v,ch)=>Math.abs(q[p+ch]-v)>24))detail++;
     if(detail<q.length/4*.05)return blob; /* result would be a flat block */
-    const full=side/k, out=document.createElement('canvas');
+    const full=Math.floor(Math.min(side/k,im.width,im.height)), out=document.createElement('canvas');
     out.width=out.height=Math.round(Math.min(800,full));
     out.getContext('2d').drawImage(im,(im.width-full)/2,(im.height-full)/2,full,full,0,0,out.width,out.height);
+    const check=out.getContext('2d').getImageData(0,0,out.width,out.height).data;
+    if(!check.some((v,p)=>p%4<3&&v>12))return blob; /* never save an all-black result */
     return await new Promise(ok=>out.toBlob(x=>ok(x||blob),'image/jpeg',.9));
   }catch{return blob}
 }
 /* fix covers on songs that were imported before */
 async function fixCovers(){
   for(const s of [...songs]){
-    if(s.trim===2||!s.art)continue;
+    if(s.trim===3||!s.art)continue;
     const original=(await tags(s.file)).art; /* start again from the cover inside the MP3 */
     if(!original)continue;
     const art=await trimArt(original);
     if(!songs.includes(s))continue;
-    s.art=art;s.trim=2;arts.delete(s.id);
+    s.art=art;s.trim=3;arts.delete(s.id);
     await req(store('readwrite').put(s));
   }
   render(); if(queue[i])show(queue[i]);
@@ -195,7 +197,7 @@ async function add(input){
         const s={pl,name:f.name,...await tags(f)};
         s.title||=f.name.replace(/\.mp3$/i,'');
         if(s.art)s.art=await trimArt(s.art);
-        s.trim=2;
+        s.trim=3;
         s.file=new Blob([await f.arrayBuffer()],{type:'audio/mpeg'});
         const old=songs.find(x=>x.pl===pl&&x.name===f.name); if(old)s.id=old.id;
         s.id=await req(store('readwrite').put(s));
