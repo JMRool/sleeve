@@ -107,7 +107,7 @@ async function init(){
   const o=indexedDB.open('sleeve',1);
   o.onupgradeneeded=()=>o.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});
   db=await req(o); songs=await req(store('readonly').getAll());
-  navigator.storage?.persist?.(); render();
+  navigator.storage?.persist?.(); render(); fixCovers();
 }
 
 /* ID3 tags: title, artist, cover */
@@ -139,6 +139,40 @@ async function tags(f){
   return out;
 }
 
+/* cut solid bars off cover art, then crop to a centered square */
+async function trimArt(blob){
+  try{
+    const im=await createImageBitmap(blob), k=Math.min(1,300/Math.max(im.width,im.height));
+    const w=Math.round(im.width*k), h=Math.round(im.height*k), c=document.createElement('canvas');
+    c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);
+    const d=g.getImageData(0,0,w,h).data;
+    /* how many lines in from one edge are (almost) entirely the edge's color */
+    const depth=(count,len,at)=>{
+      const edge=[0,1,2].map(ch=>{let t=0;for(let p=0;p<len;p++)t+=d[at(0,p)+ch];return t/len});
+      let n=0;
+      for(;n<count*.4;n++){let same=0;for(let p=0;p<len;p++){const o=at(n,p);if(edge.every((v,ch)=>Math.abs(d[o+ch]-v)<32))same++}if(same<len*.97)break}
+      return n===0||n>=count*.4?0:n+1;
+    };
+    const t=depth(h,w,(n,p)=>(n*w+p)*4), b=depth(h,w,(n,p)=>((h-1-n)*w+p)*4);
+    const l=depth(w,h-t-b,(n,p)=>((p+t)*w+n)*4), r=depth(w,h-t-b,(n,p)=>((p+t)*w+w-1-n)*4);
+    const cw=(w-l-r)/k, ch=(h-t-b)/k, side=Math.min(cw,ch), out=document.createElement('canvas');
+    out.width=out.height=Math.round(Math.min(800,side));
+    out.getContext('2d').drawImage(im,l/k+(cw-side)/2,t/k+(ch-side)/2,side,side,0,0,out.width,out.height);
+    return await new Promise(ok=>out.toBlob(x=>ok(x||blob),'image/jpeg',.9));
+  }catch{return blob}
+}
+/* fix covers on songs that were imported before */
+async function fixCovers(){
+  for(const s of [...songs]){
+    if(s.trim||!s.art)continue;
+    const art=await trimArt(s.art);
+    if(!songs.includes(s))continue;
+    s.art=art;s.trim=1;arts.delete(s.id);
+    await req(store('readwrite').put(s));
+  }
+  render(); if(queue[i])show(queue[i]);
+}
+
 async function add(input){
   const files=[...input.files].filter(f=>/\.mp3$/i.test(f.name)).sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}));
   input.value=''; if(!files.length)return $('msg').textContent='No MP3 files found there.';
@@ -151,6 +185,8 @@ async function add(input){
         $('msg').textContent=`Importing ${++done} of ${files.length}`;
         const s={pl,name:f.name,...await tags(f)};
         s.title||=f.name.replace(/\.mp3$/i,'');
+        if(s.art)s.art=await trimArt(s.art);
+        s.trim=1;
         s.file=new Blob([await f.arrayBuffer()],{type:'audio/mpeg'});
         const old=songs.find(x=>x.pl===pl&&x.name===f.name); if(old)s.id=old.id;
         s.id=await req(store('readwrite').put(s));
