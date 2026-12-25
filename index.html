@@ -96,11 +96,8 @@ body[data-theme] #disc.on,body[data-theme] #disc.on:before,body[data-theme] #dis
 @media(prefers-reduced-motion:reduce){body[data-theme] #disc,body[data-theme] #disc:before,body[data-theme] #disc:after,body[data-theme] #art{animation:none!important}}
 #disc{isolation:isolate}
 #sheet{z-index:20}
-@media (display-mode:standalone){
-html,body{height:100vh}
-#bg{inset:-60px -60px auto;height:calc(100vh + 120px)}
-#sheet{top:18vh;bottom:auto;height:82vh}
-}
+#bg{-webkit-mask-image:linear-gradient(#000 45%,#0000 calc(100% - 60px));mask-image:linear-gradient(#000 45%,#0000 calc(100% - 60px))}
+body:has(#sheet[style*="flex"]){background:#1c1a24}
 </style></head><body>
 <div id="bg"></div>
 <main>
